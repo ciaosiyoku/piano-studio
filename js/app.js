@@ -8,6 +8,8 @@
   const stars = (n, of = 3) => `<span class="stars" role="img" aria-label="${n} of ${of} stars">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 
+  const V = '1.1.0', X = window.Extras, R = window.Review;
+
   /* ---- speech ---- */
   function speak(t) {
     if (!('speechSynthesis' in window)) return; speechSynthesis.cancel();
@@ -33,8 +35,8 @@
     const n = St.lessonsDone(), k = St.dayKey(), q = p(); q.daily[k] = q.daily[k] || {};
     const d = q.daily[k];
     if (!d.warmId) {
-      d.warmId = n >= 19 ? 'scale' : 'hill';
-      const pool = window.Songs.list.filter((s) => s.id !== d.warmId && s.lesson <= Math.max(2, n + 1));
+      d.warmId = n >= 19 ? 'scale' : 'hill'; d.weakDue = R.due().length > 0;
+      const pool = window.Songs.list.filter((s) => s.id !== d.warmId && s.lesson <= Math.max(2, n + 1) && (!s.kid || kid()));
       pool.sort((a, b) => ((q.songs[a.id] || {}).stars || 0) - ((q.songs[b.id] || {}).stars || 0) || String((q.songs[a.id] || {}).last || '').localeCompare(String((q.songs[b.id] || {}).last || '')));
       d.reviewId = pool[0].id; const g = GAMES.slice(0, n < 7 ? 1 : n < 13 ? 5 : 6).concat(n < 7 ? [GAMES[2], GAMES[3], GAMES[4]] : []);
       d.gameId = g[Math.floor(Date.now() / 864e5) % g.length].id; St.save();
@@ -43,22 +45,31 @@
   }
   function tick(kind) {
     const d = plan(); if (d[kind]) return; d[kind] = true;
-    if (d.warm && d.review && d.game && !d.paid) { d.paid = true; addStars(3); toast('<b>Today\'s plan is done</b><span>Three extra stars for you.</span>'); S.chime('win'); }
+    if (d.warm && d.review && d.game && (d.weak || !d.weakDue) && !d.paid) { d.paid = true; addStars(3); toast('<b>Today\'s plan is done</b><span>Three extra stars for you.</span>'); S.chime('win'); }
   }
   function recordSong(id, r) {
+    if (r.part) return;
     const q = p(), s = q.songs[id] = q.songs[id] || { stars: 0, plays: 0, best: 0 };
     s.last = St.dayKey(); if (r.mode !== 'listen') { s.plays++; const d = plan(); if (id === d.warmId) tick('warm'); if (id === d.reviewId) tick('review'); }
     if (r.mode === 'play') s.best = Math.max(s.best, r.pct); if ((r.stars || 0) > s.stars) { addStars(r.stars - s.stars); s.stars = r.stars; if (r.stars === 3) S.chime('win'); }
     St.save(); rewards();
   }
-  const ctx = (extra) => ({ kid: kid(), settings: p().settings, speak: autoSpeak, song: recordSong, keep: (take, name) => { p().takes.unshift({ ...take, name, date: St.dayKey(), id: Date.now() }); p().takes = p().takes.slice(0, 30); St.save(); rewards(); }, done() {}, ...extra });
+  const ctx = (extra) => ({ kid: kid(), settings: p().settings, speak: autoSpeak, song: recordSong, keep: (take, name) => { p().takes.unshift({ ...take, name, date: St.dayKey(), id: Date.now() }); p().takes = p().takes.slice(0, 30); St.save(); rewards(); }, minutes: (m) => { St.addPiano(m); rewards(); }, done() {}, ...extra });
 
   /* ---- home ---- */
   function course(sel) {
     const next = St.nextLesson();
     return `<div class="course">${L.units.map((u) => `<section class="octave" style="--u:${u.color}" aria-label="Unit ${u.n}: ${u.name}"><h3><span>Unit ${u.n}</span> ${u.name}</h3><div class="felt"></div><div class="ckeys">${L.list.filter((l) => l.unit === u.n).map((l, i) => { const d = p().lessons[l.id]; return `<button class="ckey${d ? ' done' : ''}${next && next.id === l.id ? ' next' : ''}${sel === l.id ? ' sel' : ''}" data-l="${l.id}" style="--note:${T.color(TUNE[l.n - 1])}" aria-label="Lesson ${l.n}: ${esc(l.title)}${d ? ', finished' : ''}"><b>${l.n}</b></button>${[0, 1, 3, 4].includes(i) ? `<i class="cblack" style="--i:${i + 1}"></i>` : ''}`; }).join('')}</div></section>`).join('')}</div>`;
   }
+  /* Young children take each lesson as a few short sessions, one a day. */
+  const sess = (l) => { const q = p(); q.sess = q.sess || {}; return (q.sess[l.id] = q.sess[l.id] || { n: 0, last: '', got: [] }); };
+  const doneToday = () => Object.values(p().sess || {}).some((x) => x.last === St.dayKey());
+  function kidPanel(l) {
+    const all = X.sessions(l), z = sess(l), d = p().lessons[l.id], i = d ? 0 : Math.min(z.n, all.length - 1), s = all[i], rest = !d && doneToday(), u = unit(l);
+    return `<div class="lpanel" style="--u:${u.color}"><div><h2>${l.n}. ${esc(l.title)}</h2>${d ? `<p>All done! ${stars(d.stars)} You can play it again any time.</p>` : rest ? '<p><b>That\'s enough new things for today.</b> Come back tomorrow for the next one. Songs and games are still open.</p>' : `<p class="next-s">Session ${i + 1} of ${all.length}: <b>${esc(s.title)}</b></p>`}<p class="dots" aria-hidden="true">${all.map((_, j) => `<i class="${d || j < z.n ? 'on' : ''}"></i>`).join('')}</p>${d || rest ? '' : `<p class="meta">10 to 15 minutes, with a grown-up. ${esc(s.grown)}</p>`}</div><div class="row">${d ? `<a class="btn big" href="#/lesson/${l.n}">Open again</a>` : `<a class="btn ${rest ? 'ghost' : 'big'}" href="#/session/${l.n}/${i + 1}/1">${rest ? 'Do another anyway' : 'Start'}</a>`}</div></div>`;
+  }
   function lessonPanel(l) {
+    if (kid()) return kidPanel(l);
     const d = p().lessons[l.id], at = p().at[l.id] || 0, u = unit(l), mins = Math.round(l.steps.length * 2.2 / 5) * 5 + 5;
     return `<div class="lpanel" style="--u:${u.color}"><div><h2>${l.n}. ${esc(l.title)}</h2><p>${esc(l.goal)}</p><p class="meta">${plural(l.steps.length, 'activity').replace('activitys', 'activities')}, about ${mins} minutes${d ? '. Finished ' + d.date + ' ' + stars(d.stars) : ''}</p></div><div class="row"><a class="btn big" href="#/lesson/${l.n}${at && !d ? '/' + (at + 1) : ''}">${d ? 'Open again' : at ? 'Carry on' : 'Open lesson'}</a></div></div>`;
   }
@@ -66,10 +77,10 @@
     const q = p(), nx = St.nextLesson(), n = St.lessonsDone(), h = new Date().getHours(), d = plan(), w = St.week(), ok = w.filter((x) => x.ok).length, run = St.weekRun(), song = window.Songs, g = GAMES.find((x) => x.id === d.gameId);
     const sel = nx || L.list[23], min = Math.floor(St.today() / 60);
     const line = n === 0 ? 'Twenty-four lessons, one for each key below. Every lesson you finish lights a key and adds a note to a tune of your own.' : n === 24 ? 'All 24 keys are lit and your tune is complete. Press play and enjoy it.' : `${plural(n, 'key')} lit, ${24 - n} to go. Finish the next lesson to hear the next note of your tune.`;
-    main.innerHTML = `<div class="fallboard"><div class="fb-in"><h1>${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}, ${esc(q.name)}</h1><p>${line}</p><button class="btn brass tune" ${n ? '' : 'disabled'}>${n ? 'Play my tune' : 'Your tune starts with lesson 1'}</button></div>${course(sel.id)}</div>
-      <div class="wrap"><div id="lsel">${lessonPanel(sel)}</div>
-      <div class="cols"><section class="today"><h2>Today's plan</h2><p class="sub">About ${kid() ? 5 : 15} minutes. Finish all three for bonus stars.</p><ul class="plan">
-        ${[['warm', 'Warm up', song.get(d.warmId).title, '#/song/' + d.warmId], ['review', 'Polish', song.get(d.reviewId).title, '#/song/' + d.reviewId], ['game', 'Play a game', g.name, '#/game/' + g.id]].map(([k, a, b, href]) => `<li class="${d[k] ? 'did' : ''}"><a href="${href}"><i aria-hidden="true"></i><span><b>${a}</b>${esc(b)}</span><em>${d[k] ? 'Done' : 'Start'}</em></a></li>`).join('')}</ul></section>
+    main.innerHTML = `<div class="fallboard"><div class="fb-in"><h1>${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}, ${esc(q.name)}</h1><p>${line}</p><button class="btn brass tune" ${n ? '' : 'disabled'}>${n ? 'Play my tune' : 'Your tune starts with lesson 1'}</button>${kid() ? `<div id="lsel">${lessonPanel(sel)}</div>` : ''}</div>${course(sel.id)}</div>
+      <div class="wrap">${kid() ? '' : `<div id="lsel">${lessonPanel(sel)}</div>`}
+      <div class="cols">${kid() && n < 2 ? between() : `<section class="today"><h2>Today's plan</h2><p class="sub">About ${kid() ? 5 : 15} minutes. Finish ${d.weakDue ? 'everything' : 'all three'} for bonus stars.</p><ul class="plan">
+        ${[...(d.weakDue ? [['weak', 'Brush up', weakLine(d), '#/review']] : []), ['warm', 'Warm up', song.get(d.warmId).title, '#/song/' + d.warmId], ['review', 'Polish', song.get(d.reviewId).title, '#/song/' + d.reviewId], ['game', 'Play a game', g.name, '#/game/' + g.id]].map(([k, a, b, href]) => `<li class="${d[k] ? 'did' : ''}"><a href="${href}"><i aria-hidden="true"></i><span><b>${a}</b>${esc(b)}</span><em>${d[k] ? 'Done' : 'Start'}</em></a></li>`).join('')}</ul></section>`}
         <section class="weekbox"><h2>This week</h2><div class="week">${w.map((x) => `<div class="${x.ok ? 'ok' : ''}${x.today ? ' today' : ''}"><i></i><span>${'MTWTFSS'[(x.d.getDay() + 6) % 7]}</span></div>`).join('')}</div>
           <p>${ok >= q.goalDays ? `You've reached your goal of ${q.goalDays} days. Anything more is a bonus.` : `${ok} of ${q.goalDays} practice days. ${ok ? 'Rest days are part of the plan.' : 'Two minutes is enough to count.'}`}</p>
           <dl class="facts"><div><dt>Today</dt><dd>${min} min</dd></div><div><dt>Goal weeks in a row</dt><dd>${run}</dd></div><div><dt>Stars</dt><dd>${q.stars}</dd></div></dl></section></div></div>`;
@@ -78,17 +89,22 @@
     main.querySelector('.tune').addEventListener('click', () => { tm.forEach(clearTimeout); tm = playTune(main); });
     return () => tm.forEach(clearTimeout);
   }
+  const weakLine = (d) => { const a = R.due(); return a.length ? a.slice(0, 2).map(R.describe).join(', ') + (a.length > 2 ? ` and ${a.length - 2} more` : '') : d.weak ? 'All caught up' : 'Nothing left to review'; };
+  function between() {
+    const done = X.FIRST.filter((s, i) => { const l = L.list[s.lesson - 1], k = X.FIRST.filter((y, j) => j < i && y.lesson === s.lesson).length; return p().lessons[l.id] || sess(l).n > k; }), last = done[done.length - 1];
+    return `<section class="today"><h2>Between sessions</h2><p>${last ? esc(last.between) : 'Two short sessions a week is plenty to begin with. On the other days, let them play for fun.'}</p><ul class="plan">${[['Play for fun', 'Free play', '#/play'], ['Listening game', 'Bear, cat or bird?', '#/game/ear']].map(([a, b, h]) => `<li><a href="${h}"><i aria-hidden="true"></i><span><b>${a}</b>${b}</span><em>Start</em></a></li>`).join('')}</ul></section>`;
+  }
   function playTune(root) {
     S.ensure(); const ls = L.list.filter((l) => p().lessons[l.id]); return ls.map((l, i) => setTimeout(() => { S.playNote(TUNE[l.n - 1], .5, .8); const k = root.querySelector(`.ckey[data-l="${l.id}"]`); if (k) { k.classList.add('ring'); setTimeout(() => k.classList.remove('ring'), 330); } }, i * 360));
   }
 
   /* ---- lessons ---- */
-  const KIND = { card: 'Learn', quiz: 'Check', find: 'Find', ear: 'Listen', rhythm: 'Rhythm', read: 'Read', chord: 'Chords', pattern: 'Pattern', echo: 'Echo', create: 'Create', off: 'Move', song: 'Play', concert: 'Concert' };
+  const KIND = { card: 'Learn', quiz: 'Check', find: 'Find', ear: 'Listen', rhythm: 'Rhythm', read: 'Read', chord: 'Chords', pattern: 'Pattern', echo: 'Echo', create: 'Create', off: 'Move', song: 'Play', concert: 'Concert', wiggle: 'Fingers', piano: 'Piano' };
   const stepTitle = (s) => s.h || (s.t === 'quiz' ? 'Quick check' : KIND[s.t]);
   function lesson(n) {
     const l = L.list[n - 1]; if (!l) return notFound(); const u = unit(l), at = p().at[l.id] || 0, d = p().lessons[l.id];
-    main.innerHTML = `<div class="wrap lesson-home" style="--u:${u.color}"><a class="back" href="#/">All lessons</a><header class="lhead"><h1>${esc(l.title)}</h1><p class="lead">${esc(l.goal)}</p><p>${esc(l.why)}</p><div class="row"><a class="btn big" href="#/lesson/${n}/${at && !d ? at + 1 : 1}">${at && !d ? 'Carry on from step ' + (at + 1) : d ? 'Start again' : 'Start lesson ' + n}</a>${d ? stars(d.stars) : ''}</div></header>
-      <div class="cols lesson-cols"><section><h2>What you'll do</h2><ol class="outline">${l.steps.map((s, i) => `<li class="${d || i < at ? 'did' : ''}"><a href="#/lesson/${n}/${i + 1}"><span>${KIND[s.t]}</span>${esc(stepTitle(s))}</a></li>`).join('')}</ol></section>
+    main.innerHTML = `<div class="wrap lesson-home" style="--u:${u.color}"><a class="back" href="#/">All lessons</a><header class="lhead"><h1>${esc(l.title)}</h1><p class="lead">${esc(l.goal)}</p><p>${esc(l.why)}</p>${kid() ? `<p>For ages 4 to 6 this lesson is split into ${X.sessions(l).length} short sessions. Do one a day, with a grown-up beside you.</p>` : `<div class="row"><a class="btn big" href="#/lesson/${n}/${at && !d ? at + 1 : 1}">${at && !d ? 'Carry on from step ' + (at + 1) : d ? 'Start again' : 'Start lesson ' + n}</a>${d ? stars(d.stars) : ''}</div>`}</header>
+      <div class="cols lesson-cols"><section><h2>What you'll do</h2><ol class="outline">${kid() ? X.sessions(l).map((s, i) => `<li class="${d || i < sess(l).n ? 'did' : ''}"><a href="#/session/${n}/${i + 1}/1"><span>Day ${i + 1}</span>${esc(s.title)}</a></li>`).join('') : l.steps.map((s, i) => `<li class="${d || i < at ? 'did' : ''}"><a href="#/lesson/${n}/${i + 1}"><span>${KIND[s.t]}</span>${esc(stepTitle(s))}</a></li>`).join('')}</ol></section>
       <aside><h2>Words to know</h2><dl class="words">${l.words.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>
       <h2>Practice at home</h2>${homeList(l)}</aside></div>
       <details class="teach"><summary>Teaching notes for this lesson</summary><div class="teach-in"><div><h3>What to say</h3><ul>${l.teach.say.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div><div><h3>Ages 4 to 6</h3><p>${esc(l.teach.child)}</p></div><div><h3>Teens and adults</h3><p>${esc(l.teach.adult)}</p></div><div><h3>Small groups</h3><p>${esc(l.teach.group)}</p></div><div><h3>If they struggle</h3><p>${esc(l.teach.fix)}</p></div></div></details></div>`;
@@ -98,28 +114,49 @@
   function bindHome(l) { main.querySelectorAll('[data-h]').forEach((c) => c.addEventListener('change', () => { const a = p().home[l.id] = p().home[l.id] || []; a[c.dataset.h] = c.checked; St.save(); })); }
 
   const results = {};
-  function step(n, k) {
-    const l = L.list[n - 1], s = l && l.steps[k - 1]; if (!s) return notFound(); const u = unit(l), i = k - 1, last = i === l.steps.length - 1;
-    if (i === 0) results[l.id] = {}; results[l.id] = results[l.id] || {};
-    main.innerHTML = `<div class="stage" style="--u:${u.color}"><div class="stage-top"><a class="close" href="#/lesson/${n}" aria-label="Leave the lesson"></a><div class="strip" role="progressbar" aria-valuemin="1" aria-valuemax="${l.steps.length}" aria-valuenow="${k}" aria-label="Lesson progress">${l.steps.map((_, j) => `<i class="${j < i ? 'did' : j === i ? 'now' : ''}"></i>`).join('')}</div><button class="btn small ghost aloud">Read aloud</button></div>
-      <div class="stage-body"><h1>${esc(stepTitle(s))}</h1><div class="act act-${s.t}"></div></div>
-      <div class="stage-foot"><a class="btn ghost" ${i ? `href="#/lesson/${n}/${i}"` : `href="#/lesson/${n}"`}>Back</a><button class="btn big next">${last ? 'Finish lesson' : 'Next'}</button></div></div>`;
+  const step = (n, k) => { const l = L.list[n - 1]; return l ? runStep({ l, steps: l.steps, id: l.id, k, base: `#/lesson/${n}/`, close: '#/lesson/' + n, end: 'Finish lesson', finish: () => finishLesson(l) }) : notFound(); };
+  const session1 = (n, m, k) => { const l = L.list[n - 1], z = l && X.sessions(l)[m - 1]; return z ? runStep({ l, steps: z.steps, id: `${l.id}s${m}`, k, base: `#/session/${n}/${m}/`, close: '#/', end: 'All done', grown: k === 1 ? z.grown : '', finish: () => finishSession(l, m) }) : notFound(); };
+  let revSteps = null;
+  function review(k) {
+    if (k === 1 || !revSteps) revSteps = R.build(kid());
+    if (!revSteps.length) { main.innerHTML = '<div class="wrap"><h1>Nothing to review</h1><p class="lead">When something goes wrong in a lesson, it comes back here a day later, then after three days, a week and two weeks.</p><a class="btn" href="#/">Go home</a></div>'; return null; }
+    return runStep({ l: L.list[Math.min(23, St.lessonsDone())], steps: revSteps, id: 'review', k, base: '#/review/', close: '#/', end: 'Finish review', finish: () => { const left = R.due().length; revSteps = null; tick('weak'); addStars(1); St.save(); rewards(); toast(`<b>Review done</b><span>${left ? 'The rest comes back tomorrow.' : 'You\'re all caught up.'}</span>`); location.hash = '#/'; } });
+  }
+  function runStep(z) {
+    const { l, steps, k } = z, s = steps[k - 1]; if (!s) return notFound(); const u = unit(l), i = k - 1, last = i === steps.length - 1;
+    if (i === 0) results[z.id] = {}; const got = results[z.id] = results[z.id] || {};
+    main.innerHTML = `<div class="stage" style="--u:${u.color}"><div class="stage-top"><a class="close" href="${z.close}" aria-label="Leave the lesson"></a><div class="strip" role="progressbar" aria-valuemin="1" aria-valuemax="${steps.length}" aria-valuenow="${k}" aria-label="Lesson progress">${steps.map((_, j) => `<i class="${j < i ? 'did' : j === i ? 'now' : ''}"></i>`).join('')}</div><button class="btn small ghost aloud">Read aloud</button></div>
+      <div class="stage-body"><h1>${esc(stepTitle(s))}</h1>${z.grown ? `<p class="grown"><b>For the grown-up:</b> ${esc(z.grown)}</p>` : ''}<div class="act act-${s.t}"></div></div>
+      <div class="stage-foot"><a class="btn ghost" href="${i ? z.base + i : z.close}">Back</a><button class="btn big next">${last ? z.end : 'Next'}</button></div></div>`;
     const nx = main.querySelector('.next'), el = main.querySelector('.act'); let finished = false;
     const words = kid() && s.k ? s.k : s.p || (s.t === 'song' ? window.Songs.get(s.id).about : stepTitle(s));
     const aloud = main.querySelector('.aloud'); if (!('speechSynthesis' in window)) aloud.hidden = true; aloud.addEventListener('click', () => speak(stepTitle(s) + '. ' + words));
-    const skipText = () => { nx.textContent = finished ? (last ? 'Finish lesson' : 'Next') : 'Skip for now'; nx.classList.toggle('ghost', !finished); };
-    const c = ctx({ done(r) { finished = true; if (r) results[l.id][i] = r.total ? r.right / r.total : 1; skipText(); } });
+    const skipText = () => { nx.textContent = finished ? (last ? z.end : 'Next') : 'Skip for now'; nx.classList.toggle('ghost', !finished); };
+    const c = ctx({ done(r) { finished = true; if (r) got[i] = r.total ? r.right / r.total : 1; skipText(); } });
     const off = Act.run[s.t](el, s, c); skipText();
-    if (s.t === 'card' || s.t === 'off') autoSpeak(words);
-    p().at[l.id] = i; St.save();
-    nx.addEventListener('click', () => { if (last) finishLesson(l); else { p().at[l.id] = i + 1; St.save(); location.hash = `#/lesson/${n}/${k + 1}`; } });
+    if (s.t === 'card' || s.t === 'off' || (kid() && ['create', 'piano'].includes(s.t))) autoSpeak(words);
+    if (z.id !== 'review') { p().at[z.id] = i; St.save(); }
+    nx.addEventListener('click', () => { if (last) z.finish(); else { if (z.id !== 'review') p().at[z.id] = i + 1; St.save(); location.hash = z.base + (k + 1); } });
     return () => { off && off(); if ('speechSynthesis' in window) speechSynthesis.cancel(); };
   }
-  function finishLesson(l) {
+  /* How much was tried, and how much of that went well. The piano step is a bonus. */
+  function score(steps, r) {
+    const need = steps.map((s, i) => (['card', 'off', 'wiggle', 'piano'].includes(s.t) || (s.t === 'song' && s.mode === 'listen') ? null : i)).filter((i) => i !== null);
+    const did = need.filter((i) => i in r), avg = did.length ? did.reduce((a, i) => a + r[i], 0) / did.length : 0, share = need.length ? did.length / need.length : 1;
+    return share >= .75 && (avg >= .75 || !need.length) ? 3 : share >= .5 ? 2 : 1;
+  }
+  function finishSession(l, m) {
+    const all = X.sessions(l), s = all[m - 1], z = sess(l), id = `${l.id}s${m}`, st = score(s.steps, results[id] || {}), fresh = m > z.n;
+    z.got[m - 1] = Math.max(st, z.got[m - 1] || 0); z.last = St.dayKey(); delete p().at[id]; if (fresh) z.n = m;
+    if (m === all.length && z.n >= all.length) { const g = z.got.filter(Boolean); finishLesson(l, Math.round(g.reduce((a, b) => a + b, 0) / g.length)); return; }
+    if (cleanup) { cleanup(); cleanup = null; } if (fresh) addStars(1); St.save(); S.chime('win');
+    main.innerHTML = `<div class="fallboard finish"><div class="fb-in"><h1>All done for today</h1><p>${esc(s.title)}: finished!</p>${stars(st)}<p class="dots" aria-hidden="true">${all.map((_, j) => `<i class="${j < z.n ? 'on' : ''}"></i>`).join('')}</p><p>${plural(all.length - z.n, 'more session')} to light key ${l.n}.</p></div></div>
+      <div class="wrap narrow center-text" style="--u:${unit(l).color}"><h2>Before next time</h2><p class="lead">${esc(s.between)}</p><p class="sub">Stopping while it's still fun is what brings them back.</p><div class="row center"><a class="btn big" href="#/">Finish</a></div></div>`;
+    rewards(); chrome(); scrollTo(0, 0); autoSpeak('All done for today! Well played.');
+  }
+  function finishLesson(l, given) {
     if (cleanup) { cleanup(); cleanup = null; }
-    const need = l.steps.map((s, i) => (['card', 'off'].includes(s.t) || (s.t === 'song' && s.mode === 'listen') ? null : i)).filter((i) => i !== null), r = results[l.id] || {};
-    const did = need.filter((i) => i in r), avg = did.length ? did.reduce((a, i) => a + r[i], 0) / did.length : 0, share = did.length / need.length;
-    const st = share >= .75 && avg >= .75 ? 3 : share >= .5 ? 2 : 1, old = p().lessons[l.id], first = !old;
+    const st = given || score(l.steps, results[l.id] || {}), old = p().lessons[l.id], first = !old;
     p().lessons[l.id] = { date: St.dayKey(), stars: Math.max(st, old ? old.stars : 0) }; delete p().at[l.id]; addStars(old ? Math.max(0, st - old.stars) : st + 1); St.save();
     const u = unit(l), nx = L.list[l.n];
     main.innerHTML = `<div class="fallboard finish"><div class="fb-in"><h1>${first ? `Key ${l.n} is lit` : 'Played again, a little better'}</h1><p>${first ? 'Listen: your tune just grew by one note.' : 'Going back over a lesson is how it sticks.'}</p>${stars(st)}<div class="row center"><button class="btn brass tune">Hear my tune</button></div></div>${course(l.id)}</div>
@@ -133,12 +170,12 @@
   /* ---- songs ---- */
   function songs() {
     const q = p(), n = St.lessonsDone();
-    main.innerHTML = `<div class="wrap"><h1>Songs</h1><p class="lead">Every piece in the course, plus the warm-ups. Three stars means you can play it in time.</p>${L.units.map((u) => `<section class="songset" style="--u:${u.color}"><h2>${['First songs', 'Reading and two hands', 'Chords and new keys', 'Fluent playing'][u.n - 1]}</h2><ul>${window.Songs.list.filter((s) => s.level === u.n).map((s) => { const r = q.songs[s.id] || {}; return `<li><a href="#/song/${s.id}"><span class="nm">${esc(s.title)}</span><span class="kd">${esc(s.kind)}${s.R.length && s.L.length ? ', two hands' : ''}</span>${s.lesson > n + 1 && !r.plays ? `<span class="tag">Lesson ${s.lesson}</span>` : `<span class="tag plain">${r.best ? r.best + '% best' : r.plays ? 'Started' : 'New'}</span>`}${stars(r.stars || 0)}</a></li>`; }).join('')}</ul></section>`).join('')}</div>`; return null;
+    main.innerHTML = `<div class="wrap"><h1>Songs</h1><p class="lead">Every piece in the course, plus the warm-ups. Three stars means you can play it in time.</p>${L.units.map((u) => `<section class="songset" style="--u:${u.color}"><h2>${['First songs', 'Reading and two hands', 'Chords and new keys', 'Fluent playing'][u.n - 1]}</h2><ul>${window.Songs.list.filter((s) => s.level === u.n && (!s.kid || kid())).map((s) => { const r = q.songs[s.id] || {}; return `<li><a href="#/song/${s.id}"><span class="nm">${esc(s.title)}</span><span class="kd">${esc(s.kind)}${s.R.length && s.L.length ? ', two hands' : ''}</span>${s.lesson > n + 1 && !r.plays ? `<span class="tag">Lesson ${s.lesson}</span>` : `<span class="tag plain">${r.best ? r.best + '% best' : r.plays ? 'Started' : 'New'}</span>`}${stars(r.stars || 0)}</a></li>`; }).join('')}</ul></section>`).join('')}</div>`; return null;
   }
   function song(id) {
     const s = window.Songs.get(id); if (!s) return notFound(); const r = p().songs[id] || {};
-    main.innerHTML = `<div class="wrap wide"><a class="back" href="#/songs">All songs</a><div class="shead"><div><h1>${esc(s.title)}</h1><p>${esc(s.about)}${s.by ? ` <span class="by">${esc(s.by)}</span>` : ''}</p></div>${stars(r.stars || 0)}</div><div class="slot"></div>${listenHelp()}</div>`;
-    const P = window.Player.mount(main.querySelector('.slot'), s, { kid: kid(), settings: p().settings, onResult: (x) => { recordSong(id, x); main.querySelector('.shead .stars').outerHTML = stars((p().songs[id] || {}).stars || 0); chrome(); } });
+    main.innerHTML = `<div class="wrap wide"><a class="back" href="#/songs">All songs</a><div class="shead"><div><h1>${esc(s.title)}</h1><p>${esc((kid() && s.kidAbout) || s.about)}${s.by ? ` <span class="by">${esc(s.by)}</span>` : ''}</p></div>${stars(r.stars || 0)}</div><div class="slot"></div>${listenHelp()}</div>`;
+    const P = window.Player.mount(main.querySelector('.slot'), s, { track: true, kid: kid(), settings: p().settings, onResult: (x) => { recordSong(id, x); main.querySelector('.shead .stars').outerHTML = stars((p().songs[id] || {}).stars || 0); chrome(); } });
     bindListen(); return () => P.destroy();
   }
   const listenHelp = () => `<div class="connect"><div><b>Playing a real piano?</b> <span class="micmsg">${S.micOn() ? 'Listening to your piano.' : 'Let the app hear it, or plug in a MIDI keyboard.'}</span></div><div class="row"><button class="btn small ghost micb">${S.micOn() ? 'Stop listening' : 'Use my microphone'}</button><button class="btn small ghost midib">Connect MIDI</button></div></div>`;
@@ -156,7 +193,7 @@
   function gameStep(id, lv) {
     if (id === 'keys') return lv === 0 ? { t: 'find', targets: pickN(['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4'], 10), anyOct: true, plain: true } : lv === 1 ? { t: 'find', targets: pickN(['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C#4', 'D#4', 'F#4', 'G#4', 'A#4'], 10), anyOct: true, plain: true } : { t: 'find', targets: pickN(['C3', 'E3', 'F3', 'A3', 'B3', 'C4', 'D4', 'F4', 'G4', 'A4'], 10), exact: true, plain: true, from: 'C3', to: 'B4' };
     if (id === 'read') return { t: 'read', n: 10, pool: [['C4', 'G4', 'F3'], ['C3', 'D3', 'E3', 'F3', 'G3', 'C4', 'D4', 'E4', 'F4', 'G4'], ['G2', 'A2', 'B2', 'C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'B3', 'C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5']][lv], ...(lv === 2 ? { from: 'G2', to: 'E5' } : {}) };
-    if (id === 'ear') return { t: 'ear', n: 10, kind: [['highlow', 'chordnote'], ['stepskip', 'touch'], ['majmin']][lv] };
+    if (id === 'ear') return { t: 'ear', n: 10, kind: [kid() ? ['animal'] : ['highlow', 'chordnote'], ['stepskip', 'touch'], ['majmin']][lv] };
     if (id === 'rhythm') return { t: 'rhythm', bpm: [72, 76, 100][lv], pat: pickN([['q q q q', 'q q h', 'h q q', 'h h', 'q h q'], ['e q q q', 'q e e q', 'q r q q', 'e e h', 'h r q', 'q q r q', 'e q e q'], ['e e e q', 'r q e q', 'e q r e', 'q e e e', 'e e r q', 'q r e e']][lv], 5) };
     if (id === 'echo') return { t: 'echo', rounds: 12, endless: true, notes: [['C4', 'D4', 'E4'], ['C4', 'D4', 'E4', 'F4', 'G4'], ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5']][lv], p: 'Three slips end the game.' };
     return { t: 'chord', inv: true, seq: pickN([['C', 'G'], ['C', 'F', 'G'], ['C', 'F', 'G', 'Am']][lv], 10) };
@@ -212,7 +249,7 @@
   /* ---- settings, learners, teaching ---- */
   const GROUPS = [['child', 'Ages 4 to 6', 'Short words, read aloud, colored keys'], ['kid', 'Ages 7 to 12', 'Full lessons with extra help'], ['adult', 'Teen or adult', 'Full lessons and explanations']];
   const learnerForm = (first) => `<form class="newl"><label for="nm">${first ? 'What\'s your name?' : 'Learner\'s name'}</label><input id="nm" required maxlength="24" autocomplete="off"><fieldset><legend>Who is it for?</legend>${GROUPS.map(([k, a, b], i) => `<label class="opt"><input type="radio" name="g" value="${k}" ${i === 2 ? 'checked' : ''}><span><b>${a}</b>${b}</span></label>`).join('')}</fieldset><button class="btn big">${first ? 'Start playing' : 'Add learner'}</button></form>`;
-  function bindForm() { main.querySelector('.newl').addEventListener('submit', (e) => { e.preventDefault(); const n = main.querySelector('#nm').value.trim(); if (!n) return; S.ensure(); St.create(n, main.querySelector('[name=g]:checked').value); applySettings(); if (location.hash === '#/' || !location.hash) route(); else location.hash = '#/'; }); }
+  function bindForm() { main.querySelector('.newl').addEventListener('submit', (e) => { e.preventDefault(); const n = main.querySelector('#nm').value.trim(); if (!n) return; S.ensure(); St.create(n, main.querySelector('[name=g]:checked').value); applySettings(); if (location.hash === '#/' || !location.hash || /^#\/(lesson|session|song)\//.test(location.hash)) route(); else location.hash = '#/'; }); }
   function welcome() {
     top.hidden = nav.hidden = true;
     main.innerHTML = `<div class="welcome"><div class="fallboard"><div class="fb-in"><h1>Piano Path</h1><p>Learn the piano one key at a time. Try it now: press any key.</p></div><div class="felt solo"></div><div class="dock wdock"></div></div><div class="wrap narrow">${learnerForm(true)}<p class="sub">Your progress stays on this device. No account is needed. <a class="inst">How to install the app</a></p></div></div>`;
@@ -223,7 +260,7 @@
     main.innerHTML = `<div class="wrap"><h1>Settings</h1><div class="cols"><section><h2>For ${esc(q.name)}</h2>${chk('labels', 'Letter names on keys', 'Turn off when you know them')}${chk('colors', 'Colored keys', 'Matches the song pictures')}${chk('readAloud', 'Read lessons aloud', 'Helpful for young children')}
       <label class="field">Lesson style<select data-group>${GROUPS.map(([k, a]) => `<option value="${k}" ${q.group === k ? 'selected' : ''}>${a}</option>`).join('')}</select></label><label class="field">Practice days each week<select data-goal>${[2, 3, 4, 5, 6, 7].map((n) => `<option ${q.goalDays === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label class="field">Volume<input type="range" min="0" max="1" step=".05" value="${S.state.volume}" data-vol></label><h3>Sound</h3>${soundPick()}</section>
       <section><h2>Learners</h2><ul class="learners">${Object.entries(St.db.profiles).map(([id, x]) => `<li class="${id === St.db.active ? 'on' : ''}"><span><b>${esc(x.name)}</b>${GROUPS.find((g) => g[0] === x.group)[1]}, ${plural(Object.keys(x.lessons).length, 'lesson')} finished</span>${id === St.db.active ? '<em>Learning now</em>' : `<button class="btn small ghost" data-use="${id}">Switch</button>`}<button class="btn small ghost" data-del="${id}">Remove</button></li>`).join('')}</ul><details><summary>Add a learner</summary>${learnerForm(false)}</details>
-      <h2>Your piano</h2>${listenHelp()}<h2>Help</h2><div class="row"><a class="btn small ghost" href="#/install">Install on this device</a><a class="btn small ghost" href="#/teach">Teaching guide</a></div><h2>Backup</h2><p>Progress is stored only in this browser. Save a backup before you clear your browser data or change devices.</p><div class="row"><button class="btn small exp">Save a backup</button><label class="btn small ghost">Restore a backup<input type="file" accept="application/json,.json" class="imp" hidden></label></div><p class="impmsg" aria-live="polite"></p></section></div></div>`;
+      <h2>Your piano</h2>${listenHelp()}<h2>Help</h2><div class="row"><a class="btn small ghost" href="#/install">Install on this device</a><a class="btn small ghost" href="#/teach">Teaching guide</a></div><p class="sub">Version ${V}</p><h2>Backup</h2><p>Progress is stored only in this browser. Save a backup before you clear your browser data or change devices.</p><div class="row"><button class="btn small exp">Save a backup</button><label class="btn small ghost">Restore a backup<input type="file" accept="application/json,.json" class="imp" hidden></label></div><p class="impmsg" aria-live="polite"></p></section></div></div>`;
     bindSounds(); bindListen(); bindForm();
     main.querySelectorAll('[data-s]').forEach((c) => c.addEventListener('change', () => { s[c.dataset.s] = c.checked; St.save(); }));
     main.querySelector('[data-group]').addEventListener('change', (e) => { q.group = e.target.value; St.save(); }); main.querySelector('[data-goal]').addEventListener('change', (e) => { q.goalDays = Number(e.target.value); St.save(); }); main.querySelector('[data-vol]').addEventListener('input', (e) => S.setVolume(Number(e.target.value)));
@@ -236,7 +273,10 @@
   function teach() {
     main.innerHTML = `<div class="wrap prose"><h1>Teaching with Piano Path</h1><p class="lead">You can teach a family member or friend with this app, even if you are only a few lessons ahead. Play each lesson through yourself first.</p>
       <h2>Teach each new skill in four moves</h2><ol><li><b>Show.</b> Play it once without talking.</li><li><b>Together.</b> Play or count along with them.</li><li><b>Alone.</b> They try while you stay quiet.</li><li><b>Feedback.</b> One thing done well, then one thing to fix.</li></ol>
-      <h2>Fit the pace to the learner</h2><table class="plain"><thead><tr><th>Learner</th><th>Lesson length</th><th>Pace</th></tr></thead><tbody><tr><td>Ages 4 to 6</td><td>15 minutes, twice a week, with you beside them</td><td>Two or three weeks per lesson. Units 1 and 2 can take a year</td></tr><tr><td>Ages 7 to 12</td><td>30 minutes</td><td>One or two weeks per lesson</td></tr><tr><td>Teens and adults</td><td>45 minutes</td><td>One week per lesson</td></tr><tr><td>Two to four friends</td><td>45 to 60 minutes</td><td>One week per lesson, rotating player, counter, clapper and listener</td></tr></tbody></table>
+      <h2>Fit the pace to the learner</h2><table class="plain"><thead><tr><th>Learner</th><th>Lesson length</th><th>Pace</th></tr></thead><tbody><tr><td>Ages 4 to 6</td><td>10 to 15 minutes, twice a week, with you beside them</td><td>One short session at a time. Two or three weeks per lesson, so Units 1 and 2 can take a year</td></tr><tr><td>Ages 7 to 12</td><td>30 minutes</td><td>One or two weeks per lesson</td></tr><tr><td>Teens and adults</td><td>45 minutes</td><td>One week per lesson</td></tr><tr><td>Two to four friends</td><td>45 to 60 minutes</td><td>One week per lesson, rotating player, counter, clapper and listener</td></tr></tbody></table>
+      <h2>Ages 4 to 6 get their own path</h2><p>Choose <b>Ages 4 to 6</b> when you add the learner. Lessons 1 and 2 become eight sessions that follow the First month plan in the printed guide, and every later lesson is split the same way. The app suggests stopping after one new session a day.</p>
+      <h2>Play together</h2><p>Every tune has an easy second part. Choose <b>${kid() ? 'With a grown-up' : 'Two players'}</b> above the music and take the keys marked with a dot, or choose <b>With the app</b> and it plays them for you.</p>
+      <h2>Let mistakes come back</h2><p>Whatever goes wrong is saved and returns as <b>Brush up</b> on the home page after 1, 3, 7 and 16 days.</p>
       <h2>Say something they can use</h2><p>"You kept the beat steady all the way through" teaches more than "Good job". Correct one thing at a time, in this order: rhythm, notes, hand shape, expression.</p>
       <h2>Screen and piano</h2><p>The app is for learning and checking. Real progress happens at a piano or full-size keyboard, so finish each lesson by playing the pieces there. Playing should never hurt. If there is pain, tingling or numbness, stop and rest, and see a doctor if it keeps coming back.</p>
       <h2>Notes for every lesson</h2><p>Each lesson page ends with teaching notes: what to say, how to adapt it and what to do if they struggle.</p><ul class="tlist">${L.list.map((l) => `<li><a href="#/lesson/${l.n}">${l.n}. ${esc(l.title)}</a></li>`).join('')}</ul></div>`; return null;
@@ -256,7 +296,7 @@
   /* ---- shell ---- */
   const NAV = [['#/', 'Lessons'], ['#/songs', 'Songs'], ['#/games', 'Games'], ['#/play', 'Free play'], ['#/progress', 'Progress']];
   function chrome() {
-    const h = location.hash || '#/', sec = /^#\/(song)/.test(h) ? '#/songs' : /^#\/game/.test(h) ? '#/games' : /^#\/(lesson|$)/.test(h) || h === '#/' ? '#/' : h, inStep = /^#\/lesson\/\d+\/\d+/.test(h);
+    const h = location.hash || '#/', sec = /^#\/(song)/.test(h) ? '#/songs' : /^#\/game/.test(h) ? '#/games' : /^#\/(lesson|session|review|$)/.test(h) || h === '#/' ? '#/' : h, inStep = /^#\/(lesson\/\d+\/\d+|session|review)/.test(h);
     document.body.classList.toggle('focus', inStep && !!main.querySelector('.stage')); if (!p()) return; document.body.classList.toggle('kid', kid()); top.hidden = nav.hidden = false;
     nav.innerHTML = NAV.map(([a, b]) => `<a href="${a}" ${a === sec ? 'aria-current="page"' : ''}>${b}</a>`).join('');
     top.querySelector('.who').innerHTML = `<b style="background:${T.COLORS['CDEFGAB'[p().name.toUpperCase().charCodeAt(0) % 7]]}">${esc(p().name[0].toUpperCase())}</b>${esc(p().name)}`; top.querySelector('.cnt').textContent = p().stars;
@@ -266,7 +306,7 @@
     if (cleanup) { cleanup(); cleanup = null; } S.setSustain(false);
     if (!p()) { document.body.classList.remove('focus'); if (location.hash === '#/install') { top.hidden = nav.hidden = true; install(); main.querySelector('.wrap').insertAdjacentHTML('afterbegin', '<a class="back" href="#/">Back</a>'); scrollTo(0, 0); return; } cleanup = welcome(); return; }
     const a = (location.hash || '#/').slice(2).split('/'), r = a[0];
-    cleanup = r === '' ? home() : r === 'lesson' ? (a[2] ? step(Number(a[1]), Number(a[2])) : lesson(Number(a[1]))) : r === 'songs' ? songs() : r === 'song' ? song(a[1]) : r === 'games' ? games() : r === 'game' ? game(a[1]) : r === 'play' ? free() : r === 'progress' ? progress() : r === 'certificate' ? certificate() : r === 'settings' ? settings() : r === 'teach' ? teach() : r === 'install' ? install() : notFound();
+    cleanup = r === '' ? home() : r === 'session' ? session1(Number(a[1]), Number(a[2]), Number(a[3] || 1)) : r === 'review' ? review(Number(a[1] || 1)) : r === 'lesson' ? (a[2] ? step(Number(a[1]), Number(a[2])) : lesson(Number(a[1]))) : r === 'songs' ? songs() : r === 'song' ? song(a[1]) : r === 'games' ? games() : r === 'game' ? game(a[1]) : r === 'play' ? free() : r === 'progress' ? progress() : r === 'certificate' ? certificate() : r === 'settings' ? settings() : r === 'teach' ? teach() : r === 'install' ? install() : notFound();
     chrome(); scrollTo(0, 0); const h = main.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); document.title = h.textContent + ' | Piano Path'; }
   }
   addEventListener('hashchange', route);
@@ -275,5 +315,9 @@
   setInterval(() => { if (!p() || document.hidden || Date.now() - lastTouch > 60000) return; St.addTime(5); session += 5; if (session % 15 === 0) St.save(); if (kid() && session >= 900 && !nudged) { nudged = true; toast('<b>That\'s 15 minutes</b><span>A great place to stop for today.</span>', 9000); autoSpeak('That is fifteen minutes. Well done! This is a great place to stop.'); } }, 5000);
   addEventListener('pagehide', () => St.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) St.save(); });
   applySettings(); route(); if (St.memoryOnly()) toast('<b>Progress can\'t be saved here</b><span>This browser is blocking storage, perhaps because of a private window.</span>', 9000);
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').catch(() => {});
+    /* A new version has been saved. Offer it, but never interrupt a lesson. */
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || document.querySelector('.newv')) return; const b = document.createElement('button'); b.className = 'toast newv'; b.innerHTML = '<b>A new version is ready</b><span>Tap to update now, or it will open next time.</span>'; b.addEventListener('click', () => { St.save(); location.reload(); }); document.getElementById('toasts').append(b); });
+  }
 })();

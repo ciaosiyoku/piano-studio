@@ -34,13 +34,20 @@ In Chrome or Edge, open the link and click the install icon in the address bar. 
 
 Download this repository, unzip it and open `index.html`. Everything works except installing.
 
+### Updates
+
+The installed app updates itself. Open it while online and it saves the new version, then offers it or uses it the next time you open the app. **Settings** shows the version number.
+
 ## What's inside
 
-- **24 lessons in four units**, with 174 steps: explanations, key finding, listening, rhythm, reading, chords, songs, recording and quizzes. Four of the lessons are concerts.
-- **20 songs and practice pieces**, each with three ways to practice: listen, step by step (the piano waits for you) and in time (scored against the beat). You can slow a piece down, practice one hand, repeat chosen measures, and switch between colored blocks and sheet music.
+- **24 lessons in four units**, with 198 steps: explanations, key finding, listening, rhythm, reading, chords, songs, recording and quizzes. Four of the lessons are concerts, and every lesson ends with something to play on your real piano.
+- **A separate path for ages 4 to 6.** Every lesson is split into 10 to 15 minute sessions, one a day, with a clear stopping point and a note for the grown-up. Lessons 1 and 2 follow the First month plan in the printed guide.
+- **Playing together.** Every right-hand tune has an easy second part, played by the app or by a second person on the same screen.
+- **Brush up.** Notes, rhythms, chords, questions and measures that go wrong come back after 1, 3, 7 and 16 days.
+- **21 songs and practice pieces**, each with three ways to practice: listen, step by step (the piano waits for you) and in time (scored against the beat). You can slow a piece down, practice one hand, repeat chosen measures, and switch between colored blocks and sheet music.
 - **Six games** with three levels each: Key hunt, Note reader, Ear trainer, Rhythm tapper, Echo and Chord changes.
 - **Reasons to come back**: a short plan each day, a weekly goal that allows rest days, badges, new piano sounds to unlock, and a tune of your own that grows by one note with every lesson.
-- **Several learners** on one device, each with their own progress. The setting for ages 4 to 6 uses short text, reads it aloud and suggests stopping after 15 minutes.
+- **Several learners** on one device, each with their own progress. The setting for ages 4 to 6 uses short text, reads it aloud and suggests stopping after one new session a day.
 - **Teaching notes** for every lesson: what to say, how to adapt it and what to do if someone struggles.
 - **Your own piano**: play on the screen, on computer keys, on a MIDI keyboard, or on a real piano through the microphone.
 
@@ -59,6 +66,10 @@ Names, progress and recordings stay in the browser on that device. Nothing is se
 
 Clearing browser data erases progress. Use **Settings > Save a backup** first, and **Restore a backup** to move a learner to another device. Backup files contain the learners' names, so keep them private.
 
+## Recordings
+
+`audio/` holds piano recordings of the six pieces written for this course. The printed guide links to them. They were made with samples from the Salamander Grand Piano by Alexander Holm, used under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
 ## For developers
 
 Plain HTML, CSS and JavaScript, with no build step and no dependencies.
@@ -69,9 +80,11 @@ css/styles.css          all styles
 js/theory.js            note names and chords
 js/songs.js             song data
 js/lessons-1.js, -2.js  lesson content
+js/extras.js            sessions for ages 4 to 6, piano steps
 js/audio.js             sound, MIDI and pitch detection
 js/piano.js             on-screen piano
 js/notation.js          sheet music and diagrams
+js/review.js            brings mistakes back later
 js/player.js            song player
 js/activities.js        interactive step types
 js/store.js             learners and progress
