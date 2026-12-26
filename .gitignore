@@ -1,0 +1,30 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# Learner backups exported from the app. They contain names, so never commit them.
+piano-path-backup-*.json
+
+# Logs, local environment and tooling
+*.log
+.env
+.env.*
+node_modules/
+coverage/
+test-results/
+playwright-report/
+
+# Packaged copies
+*.zip
