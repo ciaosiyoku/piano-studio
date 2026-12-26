@@ -2,7 +2,7 @@
 
 Interactive piano lessons for children, adults and small groups. It runs in any modern browser and installs on phones, tablets and computers. There are no accounts, no ads and no tracking.
 
-**Open the app: https://ciaosiyoku.github.io/piano-path/**
+**Open the app: https://ciaosiyoku.github.io/piano-studio/**
 
 ## Install it
 
