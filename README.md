@@ -1,6 +1,6 @@
-# Piano Path
+# Piano Studio: Learn Piano
 
-Interactive piano lessons for children, adults and small groups. It runs in any modern browser and installs on phones, tablets and computers. There are no accounts, no ads and no tracking.
+Learn piano with interactive lessons for children, adults and small groups. It runs in any modern browser and installs on phones, tablets and computers. There are no accounts, no ads and no tracking.
 
 **Open the app: https://ciaosiyoku.github.io/piano-studio/**
 
@@ -14,7 +14,7 @@ Open the link above on the device you want to use, then follow the steps for tha
 2. Tap the **Share** button, a square with an arrow pointing up. If you don't see it, tap the three dots by the address bar first, then **Share**.
 3. Scroll down and tap **Add to Home Screen**. You may need to tap **View More** to see it.
 4. Leave **Open as Web App** switched on, if it is shown, and tap **Add**.
-5. Open **Piano Path** from its new icon, and create the learner there. The installed app keeps its own progress, separate from Safari.
+5. Open **Piano Studio** from its new icon, and create the learner there. The installed app keeps its own progress, separate from Safari.
 
 ### Android phone and tablet
 
@@ -22,7 +22,7 @@ Open the link above on the device you want to use, then follow the steps for tha
 2. Tap the **three dots** at the top right.
 3. Tap **Add to Home screen**, then **Install app**.
 4. Confirm with **Install**.
-5. Open **Piano Path** from its new icon.
+5. Open **Piano Studio** from its new icon.
 
 In other Android browsers, look for **Install** or **Add to Home screen** in the menu.
 

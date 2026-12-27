@@ -1,7 +1,7 @@
 {
-  "name": "Piano Path",
-  "short_name": "Piano Path",
-  "description": "Interactive piano lessons for children, adults and small groups.",
+  "name": "Piano Studio: Learn Piano",
+  "short_name": "Piano Studio",
+  "description": "Learn piano with interactive lessons for children, adults and small groups.",
   "start_url": "./index.html",
   "scope": "./",
   "id": "./",

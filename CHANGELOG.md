@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (26 December 2026)
+
+- The app is now called Piano Studio everywhere. Saved progress and older backups still work
+
 ## 1.1.0 (26 December 2026)
 
 - Ages 4 to 6 have their own path: every lesson is split into short sessions, one a day, with a clear stopping point. Lessons 1 and 2 become eight sessions that follow the First month plan in the printed guide

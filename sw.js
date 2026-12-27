@@ -1,6 +1,6 @@
 /* Lets the app open without a connection once it has been hosted on https.
    Change VERSION when you add, rename or remove files. */
-const VERSION = 'piano-path-1.1.0';
+const VERSION = 'piano-path-1.1.1';
 const FILES = ['./', 'index.html', 'css/styles.css', 'manifest.webmanifest',
   ...['theory', 'songs', 'lessons-1', 'lessons-2', 'extras', 'audio', 'piano', 'notation', 'store', 'review', 'player', 'activities', 'app'].map((f) => `js/${f}.js`),
   ...['figtree', 'bricolage', 'music'].map((f) => `fonts/${f}.woff2`),

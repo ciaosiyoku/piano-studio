@@ -15,6 +15,7 @@ desktop.ini
 *~
 
 # Learner backups exported from the app. They contain names, so never commit them.
+piano-studio-backup-*.json
 piano-path-backup-*.json
 
 # Logs, local environment and tooling

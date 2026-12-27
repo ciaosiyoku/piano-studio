@@ -8,7 +8,7 @@
   const stars = (n, of = 3) => `<span class="stars" role="img" aria-label="${n} of ${of} stars">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 
-  const V = '1.1.0', X = window.Extras, R = window.Review;
+  const V = '1.1.1', X = window.Extras, R = window.Review;
 
   /* ---- speech ---- */
   function speak(t) {
@@ -242,7 +242,7 @@
   }
   function certificate() {
     if (St.lessonsDone() < 24) { location.hash = '#/progress'; return null; }
-    main.innerHTML = `<div class="wrap"><div class="cert"><h1>Certificate of Completion</h1><p>This certifies that</p><h2>${esc(p().name)}</h2><p>has completed all 24 lessons of the Piano Path course<br>and performed in four concerts</p><div class="sig"><span>${new Date(p().lessons.L24.date + 'T12:00').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}<small>Date</small></span><span>&nbsp;<small>Teacher</small></span></div></div><div class="row center noprint"><button class="btn big print">Print certificate</button><a class="btn ghost" href="#/progress">Back</a></div></div>`;
+    main.innerHTML = `<div class="wrap"><div class="cert"><h1>Certificate of Completion</h1><p>This certifies that</p><h2>${esc(p().name)}</h2><p>has completed all 24 lessons of the Piano Studio course<br>and performed in four concerts</p><div class="sig"><span>${new Date(p().lessons.L24.date + 'T12:00').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}<small>Date</small></span><span>&nbsp;<small>Teacher</small></span></div></div><div class="row center noprint"><button class="btn big print">Print certificate</button><a class="btn ghost" href="#/progress">Back</a></div></div>`;
     main.querySelector('.print').addEventListener('click', () => print()); return null;
   }
 
@@ -252,7 +252,7 @@
   function bindForm() { main.querySelector('.newl').addEventListener('submit', (e) => { e.preventDefault(); const n = main.querySelector('#nm').value.trim(); if (!n) return; S.ensure(); St.create(n, main.querySelector('[name=g]:checked').value); applySettings(); if (location.hash === '#/' || !location.hash || /^#\/(lesson|session|song)\//.test(location.hash)) route(); else location.hash = '#/'; }); }
   function welcome() {
     top.hidden = nav.hidden = true;
-    main.innerHTML = `<div class="welcome"><div class="fallboard"><div class="fb-in"><h1>Piano Path</h1><p>Learn the piano one key at a time. Try it now: press any key.</p></div><div class="felt solo"></div><div class="dock wdock"></div></div><div class="wrap narrow">${learnerForm(true)}<p class="sub">Your progress stays on this device. No account is needed. <a class="inst">How to install the app</a></p></div></div>`;
+    main.innerHTML = `<div class="welcome"><div class="fallboard"><div class="fb-in"><h1>Piano Studio</h1><p>Learn the piano one key at a time. Try it now: press any key.</p></div><div class="felt solo"></div><div class="dock wdock"></div></div><div class="wrap narrow">${learnerForm(true)}<p class="sub">Your progress stays on this device. No account is needed. <a class="inst">How to install the app</a></p></div></div>`;
     const P = new window.Piano(main.querySelector('.dock'), { from: 'C4', to: innerWidth < 700 ? 'C5' : 'C6', labels: true, colors: true }); bindForm(); const ins = main.querySelector('.inst'); ins.href = '#/install';  return () => P.destroy();
   }
   function settings() {
@@ -266,12 +266,12 @@
     main.querySelector('[data-group]').addEventListener('change', (e) => { q.group = e.target.value; St.save(); }); main.querySelector('[data-goal]').addEventListener('change', (e) => { q.goalDays = Number(e.target.value); St.save(); }); main.querySelector('[data-vol]').addEventListener('input', (e) => S.setVolume(Number(e.target.value)));
     main.querySelectorAll('[data-use]').forEach((b) => b.addEventListener('click', () => { St.use(b.dataset.use); applySettings(); location.hash = '#/'; }));
     main.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Erase all progress?'; return; } St.remove(b.dataset.del); if (!p()) { location.hash = '#/'; route(); } else { applySettings(); route(); } }));
-    main.querySelector('.exp').addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([St.dump()], { type: 'application/json' })); a.download = `piano-path-backup-${St.dayKey()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
-    main.querySelector('.imp').addEventListener('change', async (e) => { const f = e.target.files[0], m = main.querySelector('.impmsg'); if (!f) return; try { St.restore(await f.text()); applySettings(); route(); toast('<b>Backup restored</b>'); } catch (x) { m.textContent = 'That file isn\'t a Piano Path backup. Choose the .json file you saved from this page.'; } });
+    main.querySelector('.exp').addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([St.dump()], { type: 'application/json' })); a.download = `piano-studio-backup-${St.dayKey()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
+    main.querySelector('.imp').addEventListener('change', async (e) => { const f = e.target.files[0], m = main.querySelector('.impmsg'); if (!f) return; try { St.restore(await f.text()); applySettings(); route(); toast('<b>Backup restored</b>'); } catch (x) { m.textContent = 'That file isn\'t a Piano Studio backup. Choose the .json file you saved from this page.'; } });
     return null;
   }
   function teach() {
-    main.innerHTML = `<div class="wrap prose"><h1>Teaching with Piano Path</h1><p class="lead">You can teach a family member or friend with this app, even if you are only a few lessons ahead. Play each lesson through yourself first.</p>
+    main.innerHTML = `<div class="wrap prose"><h1>Teaching with Piano Studio</h1><p class="lead">You can teach a family member or friend with this app, even if you are only a few lessons ahead. Play each lesson through yourself first.</p>
       <h2>Teach each new skill in four moves</h2><ol><li><b>Show.</b> Play it once without talking.</li><li><b>Together.</b> Play or count along with them.</li><li><b>Alone.</b> They try while you stay quiet.</li><li><b>Feedback.</b> One thing done well, then one thing to fix.</li></ol>
       <h2>Fit the pace to the learner</h2><table class="plain"><thead><tr><th>Learner</th><th>Lesson length</th><th>Pace</th></tr></thead><tbody><tr><td>Ages 4 to 6</td><td>10 to 15 minutes, twice a week, with you beside them</td><td>One short session at a time. Two or three weeks per lesson, so Units 1 and 2 can take a year</td></tr><tr><td>Ages 7 to 12</td><td>30 minutes</td><td>One or two weeks per lesson</td></tr><tr><td>Teens and adults</td><td>45 minutes</td><td>One week per lesson</td></tr><tr><td>Two to four friends</td><td>45 to 60 minutes</td><td>One week per lesson, rotating player, counter, clapper and listener</td></tr></tbody></table>
       <h2>Ages 4 to 6 get their own path</h2><p>Choose <b>Ages 4 to 6</b> when you add the learner. Lessons 1 and 2 become eight sessions that follow the First month plan in the printed guide, and every later lesson is split the same way. The app suggests stopping after one new session a day.</p>
@@ -282,12 +282,12 @@
       <h2>Notes for every lesson</h2><p>Each lesson page ends with teaching notes: what to say, how to adapt it and what to do if they struggle.</p><ul class="tlist">${L.list.map((l) => `<li><a href="#/lesson/${l.n}">${l.n}. ${esc(l.title)}</a></li>`).join('')}</ul></div>`; return null;
   }
   const DEVICES = [
-    ['ipad', 'iPhone or iPad', ['Open this page in <b>Safari</b>.', 'Tap the <b>Share</b> button, a square with an arrow pointing up. If you don\'t see it, tap the three dots by the address bar first, then <b>Share</b>.', 'Scroll down and tap <b>Add to Home Screen</b>. You may need <b>View More</b> to see it.', 'Leave <b>Open as Web App</b> switched on, if it is shown, and tap <b>Add</b>.', 'Open Piano Path from its new icon, and create the learner there.']],
-    ['android', 'Android phone or tablet', ['Open this page in <b>Chrome</b>.', 'Tap the three dots at the top right.', 'Tap <b>Add to Home screen</b>, then <b>Install app</b>.', 'Confirm with <b>Install</b>.', 'Open Piano Path from its new icon.']],
+    ['ipad', 'iPhone or iPad', ['Open this page in <b>Safari</b>.', 'Tap the <b>Share</b> button, a square with an arrow pointing up. If you don\'t see it, tap the three dots by the address bar first, then <b>Share</b>.', 'Scroll down and tap <b>Add to Home Screen</b>. You may need <b>View More</b> to see it.', 'Leave <b>Open as Web App</b> switched on, if it is shown, and tap <b>Add</b>.', 'Open Piano Studio from its new icon, and create the learner there.']],
+    ['android', 'Android phone or tablet', ['Open this page in <b>Chrome</b>.', 'Tap the three dots at the top right.', 'Tap <b>Add to Home screen</b>, then <b>Install app</b>.', 'Confirm with <b>Install</b>.', 'Open Piano Studio from its new icon.']],
     ['pc', 'Mac or Windows computer', ['Open this page in <b>Chrome</b> or <b>Edge</b>.', 'Click the install icon at the right of the address bar, or find <b>Install</b> in the browser menu.', 'On a Mac you can also use Safari: choose <b>File</b>, then <b>Add to Dock</b>.']]];
   function install() {
     const ua = navigator.userAgent, mine = /iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1) ? 'ipad' : /Android/.test(ua) ? 'android' : 'pc', inApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    main.innerHTML = `<div class="wrap prose"><h1>Install the app</h1><p class="lead">${inApp ? 'You\'re already using the installed app.' : 'Put Piano Path on the home screen and it opens full screen, like any other app. After the first visit it works without internet.'}</p>${promptEvt ? '<button class="btn big doinstall">Install Piano Path</button>' : ''}${DEVICES.slice().sort((a, b) => (b[0] === mine) - (a[0] === mine)).map(([, n, s]) => `<h2>${n}</h2><ol class="steps">${s.map((x) => `<li><span>${x}</span></li>`).join('')}</ol>`).join('')}<h2>Good to know</h2><p>Each device keeps its own progress. To move a learner to another device, save a backup in <a href="#/settings">Settings</a> and restore it there.</p></div>`;
+    main.innerHTML = `<div class="wrap prose"><h1>Install the app</h1><p class="lead">${inApp ? 'You\'re already using the installed app.' : 'Put Piano Studio on the home screen and it opens full screen, like any other app. After the first visit it works without internet.'}</p>${promptEvt ? '<button class="btn big doinstall">Install Piano Studio</button>' : ''}${DEVICES.slice().sort((a, b) => (b[0] === mine) - (a[0] === mine)).map(([, n, s]) => `<h2>${n}</h2><ol class="steps">${s.map((x) => `<li><span>${x}</span></li>`).join('')}</ol>`).join('')}<h2>Good to know</h2><p>Each device keeps its own progress. To move a learner to another device, save a backup in <a href="#/settings">Settings</a> and restore it there.</p></div>`;
     const b = main.querySelector('.doinstall'); if (b) b.addEventListener('click', async () => { promptEvt.prompt(); await promptEvt.userChoice; promptEvt = null; route(); }); return null;
   }
   let promptEvt = null; addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); promptEvt = e; if (location.hash === '#/install') route(); });
@@ -307,7 +307,7 @@
     if (!p()) { document.body.classList.remove('focus'); if (location.hash === '#/install') { top.hidden = nav.hidden = true; install(); main.querySelector('.wrap').insertAdjacentHTML('afterbegin', '<a class="back" href="#/">Back</a>'); scrollTo(0, 0); return; } cleanup = welcome(); return; }
     const a = (location.hash || '#/').slice(2).split('/'), r = a[0];
     cleanup = r === '' ? home() : r === 'session' ? session1(Number(a[1]), Number(a[2]), Number(a[3] || 1)) : r === 'review' ? review(Number(a[1] || 1)) : r === 'lesson' ? (a[2] ? step(Number(a[1]), Number(a[2])) : lesson(Number(a[1]))) : r === 'songs' ? songs() : r === 'song' ? song(a[1]) : r === 'games' ? games() : r === 'game' ? game(a[1]) : r === 'play' ? free() : r === 'progress' ? progress() : r === 'certificate' ? certificate() : r === 'settings' ? settings() : r === 'teach' ? teach() : r === 'install' ? install() : notFound();
-    chrome(); scrollTo(0, 0); const h = main.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); document.title = h.textContent + ' | Piano Path'; }
+    chrome(); scrollTo(0, 0); const h = main.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); document.title = h.textContent + ' | Piano Studio'; }
   }
   addEventListener('hashchange', route);
   ['pointerdown', 'keydown'].forEach((e) => addEventListener(e, () => { lastTouch = Date.now(); }, { passive: true })); S.onInput(() => { lastTouch = Date.now(); });
